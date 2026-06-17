@@ -1,0 +1,38 @@
+# Example CI agent: auto-triage newly opened issues (labels + summary comment).
+# Prerequisites: Claude GitHub App installed + ANTHROPIC_API_KEY secret.
+name: Agent Issue Triage
+
+on:
+  issues:
+    types: [opened, reopened]
+
+concurrency:
+  group: triage-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - name: Triage with Claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Triage issue #${{ github.event.issue.number }}: read it, apply
+            appropriate existing labels via the gh CLI, and post one short
+            summary comment. Do not modify code or close the issue.
+          claude_args: |
+            --max-turns 6
+            --allowedTools "Bash(gh issue edit:*),Bash(gh issue comment:*),Bash(gh label list:*)"
+        env:
+          GH_TOKEN: ${{ github.token }}
